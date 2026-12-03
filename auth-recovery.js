@@ -63,7 +63,7 @@
       modeLabel.textContent = 'PEMULIHAN AKUN';
       description.textContent = 'Buat kata sandi baru untuk akun AKSARA Anda.';
       recoveryViewObserver = new MutationObserver(() => {
-        if (recoveryToken) document.body.dataset.auth = 'login';
+        if (recoveryToken && document.body.dataset.auth !== 'login') document.body.dataset.auth = 'login';
       });
       recoveryViewObserver.observe(document.body, {
         attributes: true,
