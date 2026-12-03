@@ -1,0 +1,23 @@
+{
+  "name": "aksara-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Authenticated API for the AKSARA finance application",
+  "main": "apps.js",
+  "scripts": {
+    "start": "node apps.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.0",
+    "dotenv": "^16.6.1",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0"
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "^11.1.1"
+    }
+  }
+}
