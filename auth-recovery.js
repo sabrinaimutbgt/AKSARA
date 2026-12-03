@@ -41,22 +41,36 @@
   const recoverySubmit = recoveryPanel.querySelector('#recovery-submit');
   const authUrl = `${config.url.replace(/\/$/, '')}/auth/v1`;
   let recoveryToken = null;
+  let recoveryViewObserver = null;
+
+  function updateForgotVisibility() {
+    forgotButton.hidden = !recoveryPanel.hidden || title.textContent !== 'Masuk ke AKSARA';
+  }
 
   function setRecoveryView(enabled) {
     document.body.dataset.auth = 'login';
     recoveryPanel.hidden = !enabled;
     emailLabel.hidden = enabled;
     passwordLabel.hidden = enabled;
-    forgotButton.hidden = enabled;
     submitButton.hidden = enabled;
     switchButton.hidden = enabled;
     skipButton.hidden = enabled;
     signupFields.hidden = true;
+    updateForgotVisibility();
+
     if (enabled) {
       title.textContent = 'Atur kata sandi baru';
       modeLabel.textContent = 'PEMULIHAN AKUN';
       description.textContent = 'Buat kata sandi baru untuk akun AKSARA Anda.';
+      recoveryViewObserver = new MutationObserver(() => {
+        if (recoveryToken) document.body.dataset.auth = 'login';
+      });
+      recoveryViewObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['data-auth']
+      });
     } else {
+      if (recoveryViewObserver) recoveryViewObserver.disconnect();
       title.textContent = 'Masuk ke AKSARA';
       modeLabel.textContent = 'RUANG KERJA ORGANISASI';
       description.textContent = 'Gunakan akun organisasi Anda untuk melanjutkan.';
@@ -142,12 +156,13 @@
     setRecoveryView(true);
   } else if (hash.get('error_description')) {
     document.body.dataset.auth = 'login';
-    errorMessage.textContent = decodeURIComponent(hash.get('error_description').replace(/\+/g, ' '));
+    errorMessage.textContent = hash.get('error_description');
     window.history.replaceState(null, document.title, `${window.location.pathname}${window.location.search}`);
   }
 
-  const updateForgotVisibility = () => {
-    forgotButton.hidden = recoveryPanel.hidden && title.textContent !== 'Masuk ke AKSARA';
-  };
-  new MutationObserver(updateForgotVisibility).observe(title, { childList: true, characterData: true, subtree: true });
+  new MutationObserver(updateForgotVisibility).observe(title, {
+    childList: true,
+    characterData: true,
+    subtree: true
+  });
 })();
