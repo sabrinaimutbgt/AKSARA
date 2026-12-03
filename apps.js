@@ -10,7 +10,7 @@ const ExcelJS = require('exceljs');
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
-const frontendPath = path.join(__dirname, '..', 'frontend');
+const frontendPath = fs.existsSync(path.join(__dirname, '..', 'frontend')) ? path.join(__dirname, '..', 'frontend') : __dirname;
 const frontendConfigSource = fs.readFileSync(
   path.join(frontendPath, 'supabase-config.js'),
   'utf8'
@@ -1028,6 +1028,6 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: 'Terjadi kesalahan server.' });
 });
 
-app.listen(port, () => {
+if (process.env.VERCEL) { module.exports = app; } else app.listen(port, () => {
   console.log(`AKSARA berjalan di http://localhost:${port}`);
 });
