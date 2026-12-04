@@ -12,9 +12,8 @@ const state = {
   advanceSettlements: [],
   cashAccounts: [],
   accountingConfig: null,
-  transparency: null,
   publishedLpj: [],
-  transparencyError: '',
+  publishedLpjError: '',
   lpjPreview: null,
   auditLogs: [],
   approvals: [],
@@ -145,44 +144,12 @@ function renderLpjSnapshot(snapshot) {
   `;
 }
 
-function renderTransparencyData() {
-  const metrics = document.querySelector('#transparency-metrics');
-  const funds = document.querySelector('#transparency-funds');
-  const programs = document.querySelector('#transparency-programs');
-  const pending = document.querySelector('#transparency-pending');
+function renderPublishedLpj() {
   const reports = document.querySelector('#published-lpj-list');
-  if (!metrics || !funds || !programs || !pending || !reports) return;
-  document.querySelector('#transparency-error').textContent = state.transparencyError;
-  if (!state.transparency) {
-    metrics.innerHTML = '<p class="empty-state">Ringkasan transparansi belum tersedia.</p>';
-    funds.innerHTML = '<p class="empty-state">Tidak ada data sumber dana.</p>';
-    programs.innerHTML = '<p class="empty-state">Tidak ada LPJ program yang dipublikasikan.</p>';
-    pending.innerHTML = '<p class="empty-state">Ringkasan input tersimpan belum tersedia.</p>';
-  } else {
-    metrics.innerHTML = `
-      <article><span>Total pemasukan terposting</span><strong>${amount(state.transparency.income)}</strong></article>
-      <article><span>Pengeluaran jurnal terposting</span><strong>${amount(state.transparency.expenses)}</strong></article>
-      <article><span>Realisasi anggaran tercatat (${Number(state.transparency.recorded_realization_count) || 0} transaksi)</span><strong>${amount(state.transparency.recorded_realization_total || 0)}</strong></article>
-      <article><span>Saldo kas dan bank</span><strong>${amount(state.transparency.cash_bank_balance)}</strong></article>
-    `;
-    const sources = state.transparency.fund_sources || [];
-    funds.innerHTML = sources.length
-      ? `<ul>${sources.map((source) =>
-        `<li><span>${escapeHtml(source.name)}</span><strong>${amount(source.amount)}</strong></li>`
-      ).join('')}</ul>`
-      : '<p class="empty-state">Belum ada pemasukan terposting per sumber.</p>';
-    const publishedPrograms = state.transparency.programs || [];
-    programs.innerHTML = publishedPrograms.length
-      ? `<ul>${publishedPrograms.map((program) =>
-        `<li><span>${escapeHtml(program.program_name)} · ${escapeHtml(program.fiscal_year)}</span><strong>${amount(program.realized_amount)} / ${amount(program.approved_budget)}</strong></li>`
-      ).join('')}</ul>`
-      : '<p class="empty-state">Belum ada realisasi Proker dalam LPJ yang diterbitkan.</p>';
-    const pendingInputs = state.transparency.pending_inputs || [];
-    pending.innerHTML = pendingInputs.length
-      ? '<ul>' + pendingInputs.map((input) =>
-        '<li><span>' + escapeHtml(input.type) + ' · ' + escapeHtml(input.status) + ' · ' + (Number(input.count) || 0) + ' pengajuan</span><strong>' + amount(input.amount) + '</strong></li>'
-      ).join('') + '</ul>'
-      : '<p class="empty-state">Belum ada input tersimpan yang menunggu atau berstatus draft.</p>';
+  if (!reports) return;
+  if (state.publishedLpjError) {
+    reports.innerHTML = '<p class="empty-state">Arsip LPJ belum dapat dimuat: ' + escapeHtml(state.publishedLpjError) + '</p>';
+    return;
   }
   reports.innerHTML = state.publishedLpj.length
     ? state.publishedLpj.map((report) => `
@@ -764,7 +731,7 @@ async function loadData() {
     state.approvals = approvalsResponse.approvals || [];
   }
 
-  await refreshTransparency();
+  await refreshPublishedLpj();
 
   if (budgetButton) {
     budgetButton.hidden = !canManageBudget();
@@ -824,27 +791,16 @@ async function refreshSupabaseHealth() {
   }
 }
 
-async function refreshTransparency(filters = {}) {
-  const query = new URLSearchParams();
-  if (filters.from) query.set('from', filters.from);
-  if (filters.to) query.set('to', filters.to);
-  const suffix = query.size ? `?${query}` : '';
+async function refreshPublishedLpj() {
   try {
-    const [transparency, published] = await Promise.all([
-      apiRequest(`/api/transparency${suffix}`),
-      apiRequest('/api/lpj/published')
-    ]);
-    state.transparency = transparency.summary;
+    const published = await apiRequest('/api/lpj/published');
     state.publishedLpj = published.reports || [];
-    state.transparencyError = '';
+    state.publishedLpjError = '';
   } catch (error) {
-    state.transparency = null;
     state.publishedLpj = [];
-    state.transparencyError =
-      `Transparansi belum dapat dimuat: ${error.message}`;
+    state.publishedLpjError = error.message;
   }
 }
-
 
 /* =========================================================
    ACCESS
@@ -959,7 +915,7 @@ function renderWorkflowData() {
   const settlementReviewList = document.querySelector('#advance-settlement-review-list');
   if (!programList || !reimbursementList || !vendorList || !advanceList ||
     !settlementReviewList) return;
-  renderTransparencyData();
+  renderPublishedLpj();
   const lpjManagement = document.querySelector('#lpj-management');
   if (lpjManagement) lpjManagement.hidden = !isFinanceRole();
   const accessManagement = document.querySelector('#access-management');
@@ -1061,35 +1017,77 @@ function renderWorkflowData() {
     }
   }
 
-  programList.innerHTML = state.programs.length
-    ? state.programs.map((program) => `
-        <article class="program-card">
-          <strong>${escapeHtml(program.nama)}</strong>
-          <span>${escapeHtml(program.unit_organisasi?.nama || '')}</span>
-          <small>${program.aktif ? 'Aktif' : 'Tidak aktif'}</small>
-        </article>
-      `).join('')
-    : '<p class="empty-state">Belum ada program kerja.</p>';
+  const plannedPrograms = new Map();
+  unitScopedRecords(state.budgets).forEach((budget) => {
+    const note = typeof budget.catatan === 'string' ? budget.catatan.trim() : '';
+    if (!note) return;
+    const unitId = Number(budget.unit_id);
+    const normalizedNote = note.toLocaleLowerCase('id-ID');
+    const key = unitId + ':' + normalizedNote;
+    const entry = plannedPrograms.get(key) || {
+      note,
+      unitId,
+      unitName: state.units.find((unit) => Number(unit.id) === unitId)?.nama || '',
+      program: state.programs.find((program) =>
+        Number(program.unit_id) === unitId && program.aktif &&
+        String(program.nama || '').trim().toLocaleLowerCase('id-ID') === normalizedNote
+      ),
+      years: new Set()
+    };
+    entry.years.add(String(budget.tahun || ''));
+    plannedPrograms.set(key, entry);
+  });
+  const plannedProgramEntries = [...plannedPrograms.values()];
+  programList.innerHTML = plannedProgramEntries.length
+    ? plannedProgramEntries.map((entry) =>
+      '<article class="program-card">' +
+        '<strong>' + escapeHtml(entry.note) + '</strong>' +
+        '<span>' + escapeHtml(entry.unitName) + (entry.years.size ? ' · ' + escapeHtml([...entry.years].join(', ')) : '') + '</span>' +
+        '<small>' + (entry.program ? 'Tertaut ke Program Kerja' : 'Belum cocok dengan Program Kerja aktif') + '</small>' +
+      '</article>'
+    ).join('')
+    : '<p class="empty-state">Belum ada keterangan/catatan pada perencanaan anggaran.</p>';
 
-  const programSelect = document.querySelector('#reimburse-proker');
-  if (programSelect) {
+
+  const planOptions = document.querySelector('#reimburse-plan-options');
+  const reimburseProgramInput = document.querySelector('#reimburse-proker');
+  const reimburseBudgetInput = document.querySelector('#reimburse-budget');
+  if (planOptions && reimburseProgramInput && reimburseBudgetInput) {
     const programs = unitScopedRecords(state.programs).filter((program) => program.aktif);
-    programSelect.innerHTML =
-      '<option value="">Pilih Proker</option>' +
-      programs.map((program) =>
-        `<option value="${program.id}">${escapeHtml(program.nama)}</option>`
-      ).join('');
-  }
-
-  const budgetSelect = document.querySelector('#reimburse-budget');
-  if (budgetSelect) {
-    const budgets = unitScopedRecords(state.budgets)
-      .filter((budget) => getRemaining(budget) > 0);
-    budgetSelect.innerHTML =
-      '<option value="">Pilih alokasi</option>' +
-      budgets.map((budget) =>
-        `<option value="${budget.id}">${escapeHtml(budget.kategori_anggaran?.nama || 'Kategori')} · ${budget.tahun} · Sisa ${escapeHtml(amount(getRemaining(budget)))}</option>`
-      ).join('');
+    const budgets = unitScopedRecords(state.budgets).filter((budget) =>
+      getRemaining(budget) > 0 && typeof budget.catatan === 'string' && budget.catatan.trim()
+    );
+    const selectedBudgetId = String(reimburseBudgetInput.value || '');
+    planOptions.innerHTML = budgets.length
+      ? budgets.map((budget) => {
+        const note = budget.catatan.trim();
+        const normalizedNote = note.toLocaleLowerCase('id-ID');
+        const program = programs.find((candidate) =>
+          Number(candidate.unit_id) === Number(budget.unit_id) &&
+          String(candidate.nama || '').trim().toLocaleLowerCase('id-ID') === normalizedNote
+        );
+        const selected = String(budget.id) === selectedBudgetId;
+        return '<button class="selection-card' + (selected ? ' is-selected' : '') + '" type="button" data-plan-program="' +
+          (program ? escapeHtml(program.id) : '') + '" data-plan-budget="' + escapeHtml(budget.id) +
+          '" aria-pressed="' + String(selected) + '"' + (program ? '' : ' disabled') + '>' +
+          '<strong>' + escapeHtml(note) + '</strong>' +
+          '<span>' + escapeHtml(budget.kategori_anggaran?.nama || 'Kategori') + ' · ' + escapeHtml(budget.tahun || '') + '</span>' +
+          '<small>Sisa anggaran ' + escapeHtml(amount(getRemaining(budget))) + '</small>' +
+          (program ? '' : '<small>Catatan belum cocok dengan Program Kerja aktif. Samakan nama pada catatan dan daftar Program Kerja.</small>') +
+          '</button>';
+      }).join('')
+      : '<p class="empty-state">Belum ada catatan perencanaan anggaran dengan sisa pagu.</p>';
+    planOptions.onclick = (event) => {
+      const button = event.target.closest('button[data-plan-budget]');
+      if (!button || button.disabled) return;
+      reimburseProgramInput.value = button.dataset.planProgram || '';
+      reimburseBudgetInput.value = button.dataset.planBudget || '';
+      planOptions.querySelectorAll('button[data-plan-budget]').forEach((choice) => {
+        const selected = choice === button;
+        choice.classList.toggle('is-selected', selected);
+        choice.setAttribute('aria-pressed', String(selected));
+      });
+    };
   }
 
   const vendorUnitSelect = document.querySelector('#vendor-unit');
@@ -1155,6 +1153,7 @@ function renderWorkflowData() {
       <div>
         <strong>${escapeHtml(request.document_no || `REI-${request.id}`)} · ${escapeHtml(request.uraian)}</strong>
         <span>${dateFormat.format(new Date(`${request.tanggal_pengeluaran}T00:00:00`))} · ${amount(request.jumlah)}</span>
+        <small>Program kerja: ${escapeHtml(state.budgets.find((budget) => Number(budget.id) === Number(request.anggaran_id))?.catatan || 'Catatan perencanaan belum tersedia')}</small>
         <small>${escapeHtml(statusLabels[request.status] || request.status)}</small>
         ${renderEvidence(request.receipts)}
       </div>
@@ -2815,6 +2814,10 @@ document.querySelector('#reimburse-form').addEventListener(
     delete values.evidence;
 
     error.textContent = '';
+    if (!Number.isInteger(Number(values.proker_id)) || !Number.isInteger(Number(values.anggaran_id))) {
+      error.textContent = 'Pilih Program Kerja dari catatan perencanaan anggaran.';
+      return;
+    }
     if (!Number.isFinite(amountValue) || amountValue <= 0) {
       error.textContent = 'Nominal harus lebih besar dari nol.';
       return;
@@ -3156,19 +3159,6 @@ document.querySelector('#vendor-payment-list').addEventListener('click', async (
   }
 });
 
-document.querySelector('#transparency-filter').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const values = Object.fromEntries(new FormData(event.currentTarget).entries());
-  const error = document.querySelector('#transparency-error');
-  error.textContent = '';
-  if (values.from && values.to && values.to < values.from) {
-    error.textContent = 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.';
-    return;
-  }
-  await refreshTransparency(values);
-  renderTransparencyData();
-});
-
 function syncLpjProgramDetails() {
   const programId = Number(document.querySelector('#lpj-program').value);
   const program = state.programs.find((item) => Number(item.id) === programId);
@@ -3293,7 +3283,7 @@ document.querySelector('#lpj-form').addEventListener('submit', async (event) => 
       }
     });
     state.lpjPreview = null;
-    await refreshTransparency();
+    await refreshPublishedLpj();
     renderWorkflowData();
     showToast('Snapshot LPJ diterbitkan sebagai versi baru.');
   } catch (requestError) {
@@ -3346,8 +3336,12 @@ document.querySelector('#published-lpj-list').addEventListener('click', (event) 
 });
 
 document.querySelector('#export-transactions').addEventListener('click', async () => {
-  const filter = document.querySelector('#transparency-filter');
+  const filter = document.querySelector('#transaction-export-filter');
   const values = Object.fromEntries(new FormData(filter).entries());
+  if (values.from && values.to && values.to < values.from) {
+    showToast('Tanggal akhir tidak boleh lebih awal dari tanggal mulai.', true);
+    return;
+  }
   const query = new URLSearchParams();
   if (values.from) query.set('from', values.from);
   if (values.to) query.set('to', values.to);
