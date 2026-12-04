@@ -223,17 +223,9 @@ app.get('/api/options', optionalAuthentication, asyncRoute(async (req, res) => {
 }));
 
 app.get('/api/dashboard', asyncRoute(async (_req, res) => {
-  const { data, error } = await publicClient
-    .from('anggaran')
-    .select(`
-      id, document_no, tahun, jumlah_anggaran, catatan, created_at,
-      unit_organisasi ( id, nama ),
-      kategori_anggaran ( id, nama, warna ),
-      realisasi ( id, tanggal, uraian, jumlah, nomor_bukti, document_no )
-    `)
-    .order('tahun', { ascending: false })
-    .order('created_at', { ascending: false });
+  const { data, error } = await publicClient.rpc('aksara_public_dashboard');
   if (error) return sendDatabaseError(res, error);
+  res.set('Cache-Control', 'public, max-age=60');
   res.json({ budgets: data });
 }));
 
