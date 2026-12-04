@@ -149,13 +149,15 @@ function renderTransparencyData() {
   const metrics = document.querySelector('#transparency-metrics');
   const funds = document.querySelector('#transparency-funds');
   const programs = document.querySelector('#transparency-programs');
+  const pending = document.querySelector('#transparency-pending');
   const reports = document.querySelector('#published-lpj-list');
-  if (!metrics || !funds || !programs || !reports) return;
+  if (!metrics || !funds || !programs || !pending || !reports) return;
   document.querySelector('#transparency-error').textContent = state.transparencyError;
   if (!state.transparency) {
     metrics.innerHTML = '<p class="empty-state">Ringkasan transparansi belum tersedia.</p>';
     funds.innerHTML = '<p class="empty-state">Tidak ada data sumber dana.</p>';
     programs.innerHTML = '<p class="empty-state">Tidak ada LPJ program yang dipublikasikan.</p>';
+    pending.innerHTML = '<p class="empty-state">Ringkasan input tersimpan belum tersedia.</p>';
   } else {
     metrics.innerHTML = `
       <article><span>Total pemasukan terposting</span><strong>${amount(state.transparency.income)}</strong></article>
@@ -174,6 +176,12 @@ function renderTransparencyData() {
         `<li><span>${escapeHtml(program.program_name)} · ${escapeHtml(program.fiscal_year)}</span><strong>${amount(program.realized_amount)} / ${amount(program.approved_budget)}</strong></li>`
       ).join('')}</ul>`
       : '<p class="empty-state">Belum ada realisasi Proker dalam LPJ yang diterbitkan.</p>';
+    const pendingInputs = state.transparency.pending_inputs || [];
+    pending.innerHTML = pendingInputs.length
+      ? '<ul>' + pendingInputs.map((input) =>
+        '<li><span>' + escapeHtml(input.type) + ' · ' + escapeHtml(input.status) + ' · ' + (Number(input.count) || 0) + ' pengajuan</span><strong>' + amount(input.amount) + '</strong></li>'
+      ).join('') + '</ul>'
+      : '<p class="empty-state">Belum ada input tersimpan yang menunggu atau berstatus draft.</p>';
   }
   reports.innerHTML = state.publishedLpj.length
     ? state.publishedLpj.map((report) => `
