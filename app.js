@@ -503,12 +503,8 @@ async function loadData() {
     : [];
 
   // Ambil data lainnya
-  const [
-    budgets,
-    profile,
-    userRoles
-  ] = await Promise.all([
-    supabaseRequest('anggaran', {
+  const budgetDataPromise = user
+    ? supabaseRequest('anggaran', {
       query: {
         select:
           'id,unit_id,tahun,jumlah_anggaran,catatan,created_at,' +
@@ -517,7 +513,20 @@ async function loadData() {
           'realisasi(id,tanggal,uraian,jumlah,nomor_bukti)',
         order: 'tahun.desc,created_at.desc'
       }
-    }),
+    })
+    : apiRequest('/api/dashboard').then((response) => {
+      if (!Array.isArray(response?.budgets)) {
+        throw new Error('Data dashboard publik tidak valid.');
+      }
+      return response.budgets;
+    });
+
+  const [
+    budgets,
+    profile,
+    userRoles
+  ] = await Promise.all([
+    budgetDataPromise,
 
     user
       ? supabaseRequest('profiles', {
