@@ -928,6 +928,8 @@ function renderWorkflowData() {
   renderTransparencyData();
   const lpjManagement = document.querySelector('#lpj-management');
   if (lpjManagement) lpjManagement.hidden = !isFinanceRole();
+  const accessManagement = document.querySelector('#access-management');
+  if (accessManagement) accessManagement.hidden = !state.roles.includes('admin');
   const accessForm = document.querySelector('#access-form');
   if (accessForm) accessForm.hidden = !state.roles.includes('admin');
   const accessProfileSelect = document.querySelector('#access-profile');
