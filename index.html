@@ -66,7 +66,7 @@
           </button>
           <button class="nav-link" type="button" data-view="lpj">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>
-            <span>LPJ &amp; transparansi</span>
+            <span>Arsip LPJ</span>
           </button>
 
         </nav>
@@ -256,8 +256,13 @@
             <p class="form-error" id="accounting-config-error" role="alert"></p>
           </div>
           <form class="reimburse-form" id="reimburse-form" hidden>
-            <label>Program kerja<select name="proker_id" id="reimburse-proker" required><option value="">Pilih Proker</option></select></label>
-            <label>Alokasi anggaran<select name="anggaran_id" id="reimburse-budget" required><option value="">Pilih alokasi</option></select></label>
+            <fieldset class="form-wide choice-field">
+              <legend>Program kerja</legend>
+              <p class="section-description">Pilihan mengikuti keterangan/catatan pada perencanaan anggaran.</p>
+              <div class="choice-grid" id="reimburse-plan-options"><p class="empty-state">Memuat rencana anggaran...</p></div>
+              <input type="hidden" name="proker_id" id="reimburse-proker" />
+              <input type="hidden" name="anggaran_id" id="reimburse-budget" />
+            </fieldset>
             <label>Tanggal pengeluaran<input name="tanggal_pengeluaran" type="date" required /></label>
             <label>Jumlah pengeluaran<input name="jumlah" type="number" min="1" step="1" placeholder="0" required /></label>
             <label class="form-wide">Uraian<input name="uraian" maxlength="160" placeholder="Deskripsi pengeluaran" required /></label>
@@ -318,24 +323,11 @@
         <section class="panel workflow-section" id="lpj-transparency-section">
           <div class="panel-heading section-heading">
             <div>
-              <p class="eyebrow">TRANSPARANSI KEUANGAN</p>
-              <h2>Ringkasan yang Dipublikasikan</h2>
-              <p class="section-description">Ringkasan diperbarui otomatis dari input tersimpan, termasuk draft dan pengajuan menunggu, terpisah dari realisasi final. Identitas pribadi dan rekening individual tidak ditampilkan.</p>
+              <p class="eyebrow">PELAPORAN PROGRAM</p>
+              <h2>Arsip LPJ</h2>
+              <p class="section-description">Buka dan cetak laporan pertanggungjawaban yang sudah diterbitkan.</p>
             </div>
           </div>
-          <form class="inline-form transparency-filter" id="transparency-filter">
-            <label>Dari tanggal<input name="from" type="date" /></label>
-            <label>Sampai tanggal<input name="to" type="date" /></label>
-            <button class="button button-outline" type="submit">Terapkan periode</button>
-          </form>
-          <p class="form-error" id="transparency-error" role="alert"></p>
-          <div class="transparency-metrics" id="transparency-metrics"><p class="empty-state">Memuat ringkasan...</p></div>
-          <div class="transparency-columns">
-            <article><h3>Sumber pemasukan</h3><div id="transparency-funds"><p class="empty-state">Memuat sumber dana...</p></div></article>
-            <article><h3>Realisasi program yang dipublikasikan</h3><div id="transparency-programs"><p class="empty-state">Memuat program...</p></div></article>
-            <article><h3>Input tersimpan (draft/menunggu)</h3><div id="transparency-pending"><p class="empty-state">Memuat pengajuan...</p></div></article>
-          </div>
-          <div class="approval-heading"><div><p class="eyebrow">VERSI YANG TELAH DITERBITKAN</p><h2>Arsip LPJ</h2></div></div>
           <div class="reimburse-list" id="published-lpj-list"><p class="empty-state">Memuat arsip LPJ...</p></div>
 
           <section class="lpj-management" id="lpj-management" hidden>
@@ -362,6 +354,10 @@
             <div class="lpj-preview" id="lpj-preview"><p class="empty-state">Pilih program dan tahun untuk melihat pratinjau.</p></div>
             <div class="approval-heading"><div><p class="eyebrow">AUDIT TRAIL</p><h2>Perubahan Keuangan Terbaru</h2></div><button class="button button-quiet" id="load-audit-logs" type="button">Muat audit</button></div>
             <div class="reimburse-list" id="audit-log-list"><p class="empty-state">Audit trail hanya untuk Bendahara dan menampilkan 500 tindakan terbaru.</p></div>
+            <form class="inline-form" id="transaction-export-filter">
+              <label>Dari tanggal<input name="from" type="date" /></label>
+              <label>Sampai tanggal<input name="to" type="date" /></label>
+            </form>
             <button class="button button-outline" id="export-transactions" type="button">Ekspor transaksi jurnal (CSV/Excel)</button>
           </section>
         </section>
@@ -378,7 +374,7 @@
         <label>Unit organisasi<select name="unit_id" id="budget-unit" required><option value="">Pilih unit</option><option value="Pimpinan">Pimpinan</option><option value="HRD">HRD</option><option value="Perusahaan">Perusahaan</option><option value="Kesma">Kesma</option><option value="Sekretariat">Sekretariat</option><option value="PSDM">PSDM</option><option value="Humas">Humas</option><option value="Lainnya">Lainnya</option></select></label>
         <label>Kategori anggaran<select name="kategori_id" id="budget-category" required><option value="">Pilih kategori</option><option value="Kas">Kas</option><option value="Iuran">Iuran</option><option value="Dana Dekanat">Dana Dekanat</option><option value="Sponsor">Sponsor</option><option value="Donasi">Donasi</option><option value="Lainnya">Lainnya</option></select></label>
         <div class="form-row"><label>Tahun<select name="tahun" id="budget-year" required></select></label><label>Jumlah anggaran<input name="jumlah_anggaran" type="number" min="1" step="1" placeholder="0" required /></label></div>
-        <label>Catatan <span class="optional-label">Opsional</span><textarea name="catatan" rows="2" placeholder="Tujuan atau keterangan alokasi"></textarea></label>
+        <label>Keterangan / nama Program Kerja<textarea name="catatan" rows="2" placeholder="Isi nama Program Kerja; digunakan pada pengajuan reimbursement" required></textarea></label>
         <p class="form-error" id="budget-error" role="alert"></p>
         <div class="modal-actions"><button class="button button-quiet" type="button" data-close="budget-modal">Batal</button><button class="button button-primary" type="submit">Simpan anggaran</button></div>
       </form>
