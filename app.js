@@ -161,7 +161,8 @@ function renderTransparencyData() {
   } else {
     metrics.innerHTML = `
       <article><span>Total pemasukan terposting</span><strong>${amount(state.transparency.income)}</strong></article>
-      <article><span>Total pengeluaran terposting</span><strong>${amount(state.transparency.expenses)}</strong></article>
+      <article><span>Pengeluaran jurnal terposting</span><strong>${amount(state.transparency.expenses)}</strong></article>
+      <article><span>Realisasi anggaran tercatat (${Number(state.transparency.recorded_realization_count) || 0} transaksi)</span><strong>${amount(state.transparency.recorded_realization_total || 0)}</strong></article>
       <article><span>Saldo kas dan bank</span><strong>${amount(state.transparency.cash_bank_balance)}</strong></article>
     `;
     const sources = state.transparency.fund_sources || [];
