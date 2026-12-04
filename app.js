@@ -1,6 +1,7 @@
 const state = {
   budgets: [],
   units: [],
+  memberUnitIds: [],
   categories: [],
   profiles: [],
   accessProfiles: [],
@@ -505,7 +506,8 @@ async function loadData() {
   const [
     budgets,
     profile,
-    userRoles
+    userRoles,
+    unitMemberships
   ] = await Promise.all([
     budgetDataPromise,
 
@@ -526,10 +528,22 @@ async function loadData() {
             profile_id: `eq.${user.id}`
           }
         })
+      : Promise.resolve([]),
+
+    user
+      ? supabaseRequest('unit_members', {
+          query: {
+            select: 'unit_id,is_primary,active',
+            profile_id: `eq.${user.id}`,
+            active: 'eq.true',
+            order: 'is_primary.desc,joined_at.asc'
+          }
+        })
       : Promise.resolve([])
   ]);
 
   state.publicMode = !user;
+  state.memberUnitIds = [];
 
   state.budgets = budgets || [];
 
@@ -538,18 +552,33 @@ async function loadData() {
       throw new Error('Profil AKSARA belum tersedia. Hubungi administrator.');
     }
 
+    const activeMemberships = (unitMemberships || []).filter((membership) => membership.active);
+    const profileUnitId = Number(profile[0].unit_id);
+    const primaryMembership = activeMemberships.find((membership) => membership.is_primary) || activeMemberships[0];
+    const primaryUnitId = Number(primaryMembership?.unit_id);
+    const resolvedUnitId = Number.isInteger(profileUnitId) && profileUnitId > 0
+      ? profileUnitId
+      : Number.isInteger(primaryUnitId) && primaryUnitId > 0
+        ? primaryUnitId
+        : null;
+    state.memberUnitIds = [...new Set([
+      ...activeMemberships.map((membership) => Number(membership.unit_id)),
+      ...(Number.isInteger(profileUnitId) && profileUnitId > 0 ? [profileUnitId] : [])
+    ].filter((unitId) => Number.isInteger(unitId) && unitId > 0))];
+
     state.roles = [...new Set(
       (userRoles || []).map((assignment) => assignment.role_code)
     )];
     if (!state.roles.length && ['bendahara', 'admin'].includes(profile[0].peran)) {
       state.roles = [profile[0].peran];
     }
-    if (!state.roles.length && profile[0].peran === 'anggota') {
-      state.roles = ['anggota'];
+    if (!state.roles.length && ['anggota', 'fungsionaris'].includes(profile[0].peran)) {
+      state.roles = [profile[0].peran];
     }
 
     state.profile = {
       ...profile[0],
+      unit_id: resolvedUnitId,
       id: user.id,
       nama: profile[0].nama || user.email || 'Pengguna AKSARA',
       roles: state.roles
@@ -821,7 +850,7 @@ function isMemberRole() {
   return (
     state.roles.includes('anggota') ||
     state.roles.includes('fungsionaris') ||
-    state.profile?.peran === 'anggota'
+    ['anggota', 'fungsionaris'].includes(state.profile?.peran)
   );
 }
 
@@ -833,7 +862,10 @@ function unitScopedRecords(records, unitField = 'unit_id') {
   if (!isMemberRole() || isFinanceRole()) {
     return records;
   }
-  const allowedUnitIds = new Set(state.units.map((unit) => Number(unit.id)));
+  const allowedUnitIds = new Set(state.memberUnitIds);
+  if (!allowedUnitIds.size && state.profile?.unit_id != null) {
+    allowedUnitIds.add(Number(state.profile.unit_id));
+  }
   return records.filter((record) =>
     allowedUnitIds.has(Number(record[unitField]))
   );
@@ -849,7 +881,11 @@ function unitOptionsForCurrentUser() {
     return state.units;
   }
   if (isMemberRole()) {
-    return state.units;
+    const allowedUnitIds = new Set(state.memberUnitIds);
+    if (!allowedUnitIds.size && state.profile?.unit_id != null) {
+      allowedUnitIds.add(Number(state.profile.unit_id));
+    }
+    return state.units.filter((unit) => allowedUnitIds.has(Number(unit.id)));
   }
   return state.units.filter((unit) =>
     Number(unit.id) === Number(state.profile?.unit_id)
