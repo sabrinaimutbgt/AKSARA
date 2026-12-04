@@ -131,7 +131,7 @@ function invalidRequest(res, message) {
   return res.status(400).json({ error: message });
 }
 
-function sendDatabaseError(res, error) {
+function sendDatabaseError(res, error) { console.error('Database operation failed', { code: error.code });
   const status = error.code === '42501' ? 403
     : error.code === '23505' ? 409
       : error.code === 'PGRST116' ? 404
