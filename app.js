@@ -1086,26 +1086,36 @@ function renderWorkflowData() {
 
 
   const planOptions = document.querySelector('#reimburse-plan-options');
+  const reimbursePlanInput = document.querySelector('#reimburse-plan-note');
+  const planNoteSuggestions = document.querySelector('#reimburse-plan-notes');
   const reimburseProgramInput = document.querySelector('#reimburse-proker');
   const reimburseBudgetInput = document.querySelector('#reimburse-budget');
-  if (planOptions && reimburseProgramInput && reimburseBudgetInput) {
+  if (planOptions && reimbursePlanInput && planNoteSuggestions && reimburseProgramInput && reimburseBudgetInput) {
     const programs = unitScopedRecords(state.programs).filter((program) => program.aktif);
     const budgets = unitScopedRecords(state.budgets).filter((budget) =>
       getRemaining(budget) > 0 && typeof budget.catatan === 'string' && budget.catatan.trim()
     );
+    const plans = budgets.map((budget) => {
+      const note = budget.catatan.trim();
+      const normalizedNote = note.toLocaleLowerCase('id-ID');
+      const program = programs.find((candidate) =>
+        Number(candidate.unit_id) === Number(budget.unit_id) &&
+        String(candidate.nama || '').trim().toLocaleLowerCase('id-ID') === normalizedNote
+      );
+      return { budget, note, program };
+    });
     const selectedBudgetId = String(reimburseBudgetInput.value || '');
-    planOptions.innerHTML = budgets.length
-      ? budgets.map((budget) => {
-        const note = budget.catatan.trim();
-        const normalizedNote = note.toLocaleLowerCase('id-ID');
-        const program = programs.find((candidate) =>
-          Number(candidate.unit_id) === Number(budget.unit_id) &&
-          String(candidate.nama || '').trim().toLocaleLowerCase('id-ID') === normalizedNote
-        );
+    planNoteSuggestions.innerHTML = [...new Set(
+      plans.filter((plan) => plan.program).map((plan) => plan.note)
+    )].map((note) => '<option value="' + escapeHtml(note) + '"></option>').join('');
+    planOptions.innerHTML = plans.length
+      ? plans.map((plan) => {
+        const { budget, note, program } = plan;
         const selected = String(budget.id) === selectedBudgetId;
         return '<button class="selection-card' + (selected ? ' is-selected' : '') + '" type="button" data-plan-program="' +
           (program ? escapeHtml(program.id) : '') + '" data-plan-budget="' + escapeHtml(budget.id) +
-          '" aria-pressed="' + String(selected) + '"' + (program ? '' : ' disabled') + '>' +
+          '" data-plan-note="' + escapeHtml(note) + '" aria-pressed="' + String(selected) + '"' +
+          (program ? '' : ' disabled') + '>' +
           '<strong>' + escapeHtml(note) + '</strong>' +
           '<span>' + escapeHtml(budget.kategori_anggaran?.nama || 'Kategori') + ' · ' + escapeHtml(budget.tahun || '') + '</span>' +
           '<small>Sisa anggaran ' + escapeHtml(amount(getRemaining(budget))) + '</small>' +
@@ -1113,9 +1123,16 @@ function renderWorkflowData() {
           '</button>';
       }).join('')
       : '<p class="empty-state">Belum ada catatan perencanaan anggaran dengan sisa pagu.</p>';
-    planOptions.onclick = (event) => {
-      const button = event.target.closest('button[data-plan-budget]');
-      if (!button || button.disabled) return;
+    const clearPlanSelection = () => {
+      reimburseProgramInput.value = '';
+      reimburseBudgetInput.value = '';
+      planOptions.querySelectorAll('button[data-plan-budget]').forEach((choice) => {
+        choice.classList.remove('is-selected');
+        choice.setAttribute('aria-pressed', 'false');
+      });
+    };
+    const selectPlan = (button) => {
+      reimbursePlanInput.value = button.dataset.planNote || '';
       reimburseProgramInput.value = button.dataset.planProgram || '';
       reimburseBudgetInput.value = button.dataset.planBudget || '';
       planOptions.querySelectorAll('button[data-plan-budget]').forEach((choice) => {
@@ -1123,6 +1140,21 @@ function renderWorkflowData() {
         choice.classList.toggle('is-selected', selected);
         choice.setAttribute('aria-pressed', String(selected));
       });
+    };
+    planOptions.onclick = (event) => {
+      const button = event.target.closest('button[data-plan-budget]');
+      if (button && !button.disabled) selectPlan(button);
+    };
+    reimbursePlanInput.oninput = () => {
+      const typedNote = reimbursePlanInput.value.trim().toLocaleLowerCase('id-ID');
+      const matches = [...planOptions.querySelectorAll('button[data-plan-budget]')].filter((button) =>
+        !button.disabled && String(button.dataset.planNote || '').trim().toLocaleLowerCase('id-ID') === typedNote
+      );
+      if (typedNote && matches.length === 1) {
+        selectPlan(matches[0]);
+      } else {
+        clearPlanSelection();
+      }
     };
   }
 
@@ -2845,15 +2877,20 @@ document.querySelector('#reimburse-form').addEventListener(
     const submit = form.querySelector('[type="submit"]');
     const error = document.querySelector('#reimburse-error');
     const values = Object.fromEntries(new FormData(form).entries());
+    const programId = Number(values.proker_id);
+    const budgetId = Number(values.anggaran_id);
+    delete values.program_note;
     const amountValue = Number(values.jumlah);
     const evidence = values.evidence;
     delete values.evidence;
 
     error.textContent = '';
-    if (!Number.isInteger(Number(values.proker_id)) || !Number.isInteger(Number(values.anggaran_id))) {
-      error.textContent = 'Pilih Program Kerja dari catatan perencanaan anggaran.';
+    if (!Number.isInteger(programId) || programId < 1 || !Number.isInteger(budgetId) || budgetId < 1) {
+      error.textContent = 'Ketik catatan perencanaan yang sesuai, lalu pilih alokasi bila ada beberapa pilihan.';
       return;
     }
+    values.proker_id = programId;
+    values.anggaran_id = budgetId;
     if (!Number.isFinite(amountValue) || amountValue <= 0) {
       error.textContent = 'Nominal harus lebih besar dari nol.';
       return;
