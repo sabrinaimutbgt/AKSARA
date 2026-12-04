@@ -225,7 +225,7 @@ app.get('/api/options', optionalAuthentication, asyncRoute(async (req, res) => {
 app.get('/api/dashboard', asyncRoute(async (_req, res) => {
   const { data, error } = await publicClient.rpc('aksara_public_dashboard');
   if (error) return sendDatabaseError(res, error);
-  res.set('Cache-Control', 'public, max-age=60');
+  res.set('Cache-Control', 'no-store');
   res.json({ budgets: data });
 }));
 
@@ -748,14 +748,14 @@ app.get('/api/transparency', asyncRoute(async (req, res) => {
     p_to: to
   });
   if (error) return sendDatabaseError(res, error);
-  res.set('Cache-Control', 'public, max-age=60');
+  res.set('Cache-Control', 'no-store');
   res.json({ summary: data });
 }));
 
 app.get('/api/lpj/published', asyncRoute(async (_req, res) => {
   const { data, error } = await publicClient.rpc('aksara_public_published_lpj');
   if (error) return sendDatabaseError(res, error);
-  res.set('Cache-Control', 'public, max-age=60');
+  res.set('Cache-Control', 'no-store');
   res.json({ reports: data });
 }));
 
