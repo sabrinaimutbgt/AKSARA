@@ -200,12 +200,17 @@
         </section>
 
         <section class="panel workflow-section programs-section" id="programs-section" hidden>
-          <div class="panel-heading section-heading"><div><p class="eyebrow">MASTER KEGIATAN ORGANISASI</p><h2>Daftar Program Kerja</h2><p class="section-description">Pilih Proker yang sesuai divisi untuk menjaga pencatatan tetap konsisten.</p></div></div>
+          <div class="panel-heading section-heading"><div><p class="eyebrow">MASTER KEGIATAN ORGANISASI</p><h2>Daftar Program Kerja</h2><p class="section-description">Daftar program kerja yang tersedia untuk pencatatan kegiatan.</p></div></div>
           <form class="inline-form" id="program-form" hidden>
             <label>Divisi<select name="unit_id" id="program-unit" required></select></label>
             <label>Nama Proker<input name="nama" maxlength="120" placeholder="Nama program kerja" required /></label>
             <button class="button button-primary" type="submit">Tambah Proker</button>
           </form>
+          <div class="program-list" id="program-list"><p class="empty-state">Memuat daftar Proker…</p></div>
+        </section>
+
+        <section class="panel workflow-section access-section" id="access-management" hidden>
+          <div class="panel-heading section-heading"><div><p class="eyebrow">PENGELOLAAN AKUN</p><h2>Pengaturan Akses Anggota</h2><p class="section-description">Pengaturan akun dan peran anggota terpisah dari daftar program kerja.</p></div></div>
           <form class="inline-form access-form" id="access-form" hidden>
             <label>Anggota<select name="profile_id" id="access-profile" required></select></label>
             <label>Divisi<select name="unit_id" id="access-unit"><option value="">Tanpa divisi khusus</option></select></label>
@@ -218,7 +223,6 @@
             </select></label>
             <button class="button button-outline" type="submit">Atur akses</button>
           </form>
-          <div class="program-list" id="program-list"><p class="empty-state">Memuat daftar Proker…</p></div>
         </section>
 
         <section class="panel workflow-section reimburse-section" id="reimburse-section" hidden>
