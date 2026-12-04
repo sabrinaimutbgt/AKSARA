@@ -6,7 +6,7 @@ const state = {
   accessProfiles: [],
   roles: [],
   programs: [],
-  reimbursements: [],
+  reimbursements: [],  reimbursementsError: '',
   vendorPayments: [],
   advances: [],
   advanceSettlements: [],
@@ -706,7 +706,7 @@ async function loadData() {
           order: 'nama.asc'
         }
       }),
-      apiRequest('/api/reimbursements'),
+      (async () => { try { const response = await apiRequest('/api/reimbursements'); state.reimbursementsError = ''; return response; } catch (error) { state.reimbursementsError = `Pengajuan reimbursement belum dapat dimuat: ${error.message}`; return null; } })(),
       apiRequest('/api/vendor-payments'),
       apiRequest('/api/advances'),
       apiRequest('/api/advance-settlements'),
@@ -732,7 +732,7 @@ async function loadData() {
       ...program,
       ...(reportingDetailsByProgram.get(Number(program.id)) || {})
     }));
-    state.reimbursements = reimbursementsResponse.reimbursements || [];
+    if (reimbursementsResponse) state.reimbursements = reimbursementsResponse.reimbursements || [];
     state.vendorPayments = vendorPaymentsResponse.vendor_payments || [];
     state.advances = advancesResponse.advances || [];
     state.advanceSettlements = advanceSettlementsResponse.settlements || [];
@@ -1236,7 +1236,7 @@ function renderWorkflowData() {
       </article>
     `);
 
-  const cards = [...pendingCards, ...requestCards];
+  const cards = [...pendingCards, ...requestCards]; if (state.reimbursementsError) cards.unshift(`<p class="form-error" role="alert">${escapeHtml(state.reimbursementsError)}</p>`);
   reimbursementList.innerHTML = cards.length
     ? cards.join('')
     : '<p class="empty-state">Belum ada pengajuan atau tugas persetujuan.</p>';
