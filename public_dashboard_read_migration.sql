@@ -113,11 +113,12 @@ as $$
       case advance.status
         when 'draft' then 'Draft'
         when 'submitted' then 'Menunggu persetujuan'
-        else 'Disetujui, menunggu pencairan'
+        when 'approved' then 'Disetujui, menunggu pencairan'
+        else 'Sudah dicairkan, menunggu pertanggungjawaban'
       end,
       count(*)::integer, coalesce(sum(advance.amount), 0)::numeric(16, 2)
     from public.advances advance
-    where advance.status in ('draft', 'submitted', 'approved')
+    where advance.status in ('draft', 'submitted', 'approved', 'paid', 'settlement_pending')
       and (p_from is null or advance.created_at::date >= p_from)
       and (p_to is null or advance.created_at::date <= p_to)
     group by advance.status
