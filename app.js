@@ -19,7 +19,8 @@ const state = {
   auditLogs: [],
   approvals: [],
   profile: null,
-  publicMode: true
+  publicMode: true,
+  publicDashboardError: ''
 };
 
 const supabaseConfig = window.SUPABASE_CONFIG;
@@ -503,6 +504,7 @@ async function loadData() {
     : [];
 
   // Ambil data lainnya
+  state.publicDashboardError = '';
   const budgetDataPromise = user
     ? supabaseRequest('anggaran', {
       query: {
@@ -519,6 +521,9 @@ async function loadData() {
         throw new Error('Data dashboard publik tidak valid.');
       }
       return response.budgets;
+    }).catch((error) => {
+      state.publicDashboardError = error.message;
+      return [];
     });
 
   const [
@@ -771,6 +776,17 @@ async function loadData() {
 
   render();
   populateOptions();
+  if (state.publicDashboardError) {
+    const message = escapeHtml(
+      'Dashboard publik belum dapat dimuat: ' + state.publicDashboardError
+    );
+    elements.categoryChart.innerHTML =
+      '<p class="empty-state">' + message + '</p>';
+    elements.allocationRows.innerHTML =
+      '<tr><td class="empty-cell" colspan="7">' + message + '</td></tr>';
+    elements.activityRows.innerHTML =
+      '<tr><td class="empty-cell" colspan="6">' + message + '</td></tr>';
+  }
   setAuthMode(authMode);
 }
 
