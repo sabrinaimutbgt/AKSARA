@@ -258,7 +258,9 @@
           <form class="reimburse-form" id="reimburse-form" hidden>
             <fieldset class="form-wide choice-field">
               <legend>Program kerja</legend>
-              <p class="section-description">Pilihan mengikuti keterangan/catatan pada perencanaan anggaran.</p>
+              <p class="section-description">Ketik atau pilih catatan Program Kerja dari perencanaan anggaran.</p>
+              <label class="form-wide">Program kerja<input name="program_note" id="reimburse-plan-note" list="reimburse-plan-notes" maxlength="180" placeholder="Ketik sesuai catatan perencanaan anggaran" required /></label>
+              <datalist id="reimburse-plan-notes"></datalist>
               <div class="choice-grid" id="reimburse-plan-options"><p class="empty-state">Memuat rencana anggaran...</p></div>
               <input type="hidden" name="proker_id" id="reimburse-proker" />
               <input type="hidden" name="anggaran_id" id="reimburse-budget" />
