@@ -743,17 +743,31 @@ app.get('/api/transparency', asyncRoute(async (req, res) => {
     (to && !/^\d{4}-\d{2}-\d{2}$/.test(to))) {
     return invalidRequest(res, 'Rentang tanggal transparansi tidak valid.');
   }
-  const [summaryResult, pendingResult] = await Promise.all([
+  const [summaryResult, pendingResult, dashboardResult] = await Promise.all([
     publicClient.rpc('aksara_public_financial_summary', { p_from: from, p_to: to }),
-    publicClient.rpc('aksara_public_pending_inputs', { p_from: from, p_to: to })
+    publicClient.rpc('aksara_public_pending_inputs', { p_from: from, p_to: to }),
+    publicClient.rpc('aksara_public_dashboard')
   ]);
   if (summaryResult.error) return sendDatabaseError(res, summaryResult.error);
   if (pendingResult.error) return sendDatabaseError(res, pendingResult.error);
+  if (dashboardResult.error) return sendDatabaseError(res, dashboardResult.error);
+  const budgets = Array.isArray(dashboardResult.data) ? dashboardResult.data : [];
+  const realizations = budgets
+    .flatMap((budget) => Array.isArray(budget.realisasi) ? budget.realisasi : [])
+    .filter((realization) =>
+      (!from || realization.tanggal >= from) && (!to || realization.tanggal <= to)
+    );
+  const realizationTotal = realizations.reduce(
+    (total, realization) => total + Number(realization.jumlah),
+    0
+  );
   res.set('Cache-Control', 'no-store');
   res.json({
     summary: {
       ...summaryResult.data,
-      pending_inputs: pendingResult.data
+      pending_inputs: pendingResult.data,
+      recorded_realization_total: realizationTotal,
+      recorded_realization_count: realizations.length
     }
   });
 }));
